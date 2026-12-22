@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "747496467474",
+    "project_id": "smart-distance-tracker-bab8b",
+    "storage_bucket": "smart-distance-tracker-bab8b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:747496467474:android:b9ca2c225b8c598a29fccb",
+        "android_client_info": {
+          "package_name": "com.example.smart_distance_tracker"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCvvwI9t61eBOxYg_5S6Koo5-6K-et88qE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
