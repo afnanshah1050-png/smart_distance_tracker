@@ -1,8 +1,10 @@
-
+import '../widgets/reminder_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../main.dart';
+import '../widgets/daily_goal.dart';
+import '../widgets/unit_settings.dart';
 import 'paywall_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -19,10 +21,7 @@ class SettingsScreen extends StatelessWidget {
     final uri = Uri.parse(url);
 
     try {
-      final opened = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
 
       if (!opened && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -41,18 +40,14 @@ class SettingsScreen extends StatelessWidget {
   void _openPaywall(BuildContext context) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const PaywallScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const PaywallScreen()),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Settings'),
-      ),
+      appBar: AppBar(title: const Text('Settings')),
       body: ValueListenableBuilder<ThemeMode>(
         valueListenable: ThemeController.mode,
         builder: (context, selected, _) => ListView(
@@ -67,10 +62,7 @@ class SettingsScreen extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
                   gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFF29205E),
-                      Color(0xFF6B42B8),
-                    ],
+                    colors: [Color(0xFF29205E), Color(0xFF6B42B8)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -116,23 +108,36 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
 
+            const SizedBox(height: 20),
+
+            // DAILY STEP GOAL
+            ValueListenableBuilder<int>(
+              valueListenable: DailyGoal.value,
+              builder: (context, goal, _) => Card(
+                child: ListTile(
+                  leading: const Icon(Icons.flag_rounded),
+                  title: const Text('Daily step goal'),
+                  subtitle: Text('$goal steps'),
+                  trailing: const Icon(Icons.edit_rounded),
+                  onTap: () => DailyGoal.edit(context),
+                ),
+              ),
+            ),
+
+            const UnitSettings(),
+            const ReminderSettings(),
+
             const SizedBox(height: 28),
 
             const Text(
               'Appearance',
-              style: TextStyle(
-                fontSize: 23,
-                fontWeight: FontWeight.w800,
-              ),
+              style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             const Text(
               'Choose how Smart Distance Tracker looks. '
               'System mode follows your phone settings.',
-              style: TextStyle(
-                color: AppColors.muted,
-                height: 1.4,
-              ),
+              style: TextStyle(color: AppColors.muted, height: 1.4),
             ),
             const SizedBox(height: 18),
 
@@ -190,10 +195,7 @@ class SettingsScreen extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     'Native Ad will appear here',
-                    style: TextStyle(
-                      color: AppColors.muted,
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: AppColors.muted, fontSize: 12),
                   ),
                 ],
               ),
@@ -203,10 +205,7 @@ class SettingsScreen extends StatelessWidget {
 
             const Text(
               'About',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-              ),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 10),
 
@@ -269,24 +268,12 @@ class _ThemeTile extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 18,
-          vertical: 8,
-        ),
-        leading: Icon(
-          icon,
-          color: AppColors.primary,
-          size: 27,
-        ),
-        title: Text(
-          title,
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+        leading: Icon(icon, color: AppColors.primary, size: 27),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(subtitle),
         trailing: Icon(
-          active
-              ? Icons.radio_button_checked
-              : Icons.radio_button_off,
+          active ? Icons.radio_button_checked : Icons.radio_button_off,
           color: active ? AppColors.primary : AppColors.muted,
         ),
         onTap: () => ThemeController.set(value),

@@ -1,24 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import '../widgets/units.dart';
 import 'package:geolocator/geolocator.dart';
+
 import '../main.dart';
 import '../database/database_helper.dart';
-
-class TrackingRecord {
-  final String mode;
-  final String? vehicle;
-  final double distance;
-  final Duration duration;
-  final DateTime date;
-
-  TrackingRecord({
-    required this.mode,
-    this.vehicle,
-    required this.distance,
-    required this.duration,
-    required this.date,
-  });
-}
+import '../services/tracking_service.dart';
+import '../services/journey_draft.dart';
+import '../widgets/live_map.dart';
 
 class TrackingScreen extends StatefulWidget {
   final String mode;
@@ -31,26 +22,62 @@ class TrackingScreen extends StatefulWidget {
 }
 
 class _TrackingScreenState extends State<TrackingScreen> {
-  final Stopwatch stopwatch = Stopwatch();
-
-  Timer? timer;
-  StreamSubscription<Position>? positionSubscription;
-
   bool isRunning = false;
   bool hasStarted = false;
   bool isSaving = false;
+  bool isActive = false;
 
   Duration elapsed = Duration.zero;
-
-  DateTime? journeyStartTime;
-
-  Position? lastPosition;
 
   double distanceMeters = 0;
   double currentSpeedKmh = 0;
   double maxSpeedKmh = 0;
 
+  int journeySteps = 0;
+
+  Completer<void>? _stopCompleter;
+
   double get distanceKm => distanceMeters / 1000;
+
+  bool get isWalkingOrRunning =>
+      widget.mode == 'Walking' || widget.mode == 'Running';
+
+  @override
+  void initState() {
+    super.initState();
+
+    TrackingService.initialize();
+    TrackingService.trackingData.addListener(_onTrackingUpdate);
+
+    _onTrackingUpdate();
+  }
+
+  void _onTrackingUpdate() {
+    final data = TrackingService.trackingData.value;
+
+    if (!mounted) return;
+
+    setState(() {
+      distanceMeters = (data['distance'] as num?)?.toDouble() ?? 0;
+      journeySteps = (data['steps'] as num?)?.toInt() ?? 0;
+
+      elapsed = Duration(seconds: (data['duration'] as num?)?.toInt() ?? 0);
+
+      currentSpeedKmh = (data['speed'] as num?)?.toDouble() ?? 0;
+      maxSpeedKmh = (data['maxSpeed'] as num?)?.toDouble() ?? 0;
+
+      isRunning = data['isRunning'] == true;
+      isActive = data['isActive'] == true;
+
+      hasStarted = hasStarted || isActive;
+    });
+
+    if (!isActive && _stopCompleter != null) {
+      if (!_stopCompleter!.isCompleted) {
+        _stopCompleter!.complete();
+      }
+    }
+  }
 
   String formatDuration(Duration d) {
     final hours = d.inHours;
@@ -63,7 +90,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
   }
 
   Future<bool> checkGPSPermission() async {
-    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
 
     if (!serviceEnabled) {
       _showMessage('Please turn on your device GPS.');
@@ -76,18 +103,9 @@ class _TrackingScreenState extends State<TrackingScreen> {
       permission = await Geolocator.requestPermission();
     }
 
-    if (permission == LocationPermission.denied) {
-      _showMessage('Location permission denied.');
-      return false;
-    }
-
-    if (permission == LocationPermission.deniedForever) {
-      _showMessage(
-        'Location permission permanently denied. '
-        'Please enable it in app settings.',
-      );
-
-      await Geolocator.openAppSettings();
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      _showMessage('Location permission is required.');
       return false;
     }
 
@@ -105,145 +123,95 @@ class _TrackingScreenState extends State<TrackingScreen> {
   Future<void> startTracking() async {
     if (isRunning || isSaving) return;
 
-    final hasPermission = await checkGPSPermission();
+    if (!isActive) {
+      final permission = await checkGPSPermission();
 
-    if (!hasPermission) return;
+      if (!permission) return;
 
-    if (!mounted) return;
+      try {
+        await TrackingService.start(widget.mode, vehicle: widget.vehicle);
 
-    lastPosition = null;
+        if (!mounted) return;
 
-    journeyStartTime ??= DateTime.now();
-
-    stopwatch.start();
-
-    timer?.cancel();
-
-    timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-
-      setState(() {
-        elapsed = stopwatch.elapsed;
-      });
-    });
-
-    setState(() {
-      isRunning = true;
-      hasStarted = true;
-    });
-
-    positionSubscription?.cancel();
-
-    const locationSettings = LocationSettings(
-      accuracy: LocationAccuracy.high,
-      distanceFilter: 3,
-    );
-
-    positionSubscription =
-        Geolocator.getPositionStream(locationSettings: locationSettings).listen(
-          (Position position) {
-            if (!mounted || !isRunning) return;
-
-            // Ignore inaccurate GPS locations.
-            if (position.accuracy > 25) return;
-
-            if (lastPosition != null) {
-              final distance = Geolocator.distanceBetween(
-                lastPosition!.latitude,
-                lastPosition!.longitude,
-                position.latitude,
-                position.longitude,
-              );
-
-              // Ignore unusually large GPS jumps.
-              if (distance > 100) {
-                lastPosition = position;
-                return;
-              }
-
-              // Ignore very small GPS movements.
-              if (distance >= 1) {
-                distanceMeters += distance;
-              }
-            }
-
-            lastPosition = position;
-
-            final speed = position.speed * 3.6;
-
-            if (speed >= 0 && speed < 250) {
-              currentSpeedKmh = speed;
-
-              if (speed > maxSpeedKmh) {
-                maxSpeedKmh = speed;
-              }
-            }
-
-            setState(() {});
-          },
-          onError: (error) {
-            _showMessage('GPS error: $error');
-          },
-        );
+        setState(() {
+          hasStarted = true;
+        });
+      } catch (e) {
+        _showMessage('Could not start tracking: $e');
+      }
+    } else {
+      TrackingService.resume();
+    }
   }
 
   void pauseTracking() {
     if (!isRunning || isSaving) return;
 
-    stopwatch.stop();
-    timer?.cancel();
-    positionSubscription?.cancel();
-
-    lastPosition = null;
-
-    setState(() {
-      isRunning = false;
-      elapsed = stopwatch.elapsed;
-      currentSpeedKmh = 0;
-    });
+    TrackingService.pause();
   }
 
   Future<void> stopTracking() async {
-    if (isSaving) return;
-
-    stopwatch.stop();
-    timer?.cancel();
-
-    await positionSubscription?.cancel();
-
-    lastPosition = null;
-
-    final duration = stopwatch.elapsed;
-    final endTime = DateTime.now();
-    final startTime = journeyStartTime ?? endTime;
+    if (isSaving || !isActive) return;
 
     setState(() {
-      isRunning = false;
       isSaving = true;
-      elapsed = duration;
     });
 
-    if (duration.inSeconds > 0) {
+    _stopCompleter = Completer<void>();
+
+    await TrackingService.stop();
+
+    try {
+      await _stopCompleter!.future.timeout(const Duration(seconds: 5));
+    } catch (_) {
+      // Latest available tracking data use hogi.
+    }
+
+    final data = TrackingService.trackingData.value;
+
+    final finalDistance =
+        (data['distance'] as num?)?.toDouble() ?? distanceMeters;
+
+    final finalSteps = (data['steps'] as num?)?.toInt() ?? journeySteps;
+
+    final finalDuration = Duration(
+      seconds: (data['duration'] as num?)?.toInt() ?? elapsed.inSeconds,
+    );
+
+    final finalMaxSpeed = (data['maxSpeed'] as num?)?.toDouble() ?? maxSpeedKmh;
+
+    final finalDistanceKm = finalDistance / 1000;
+
+    final endTime = DateTime.now();
+    final startTime =
+        DateTime.tryParse(data['startTime'] as String? ?? '') ?? endTime;
+
+    final savedSteps = isWalkingOrRunning ? finalSteps : 0;
+
+    bool savedSuccessfully = false;
+
+    if (finalDuration.inSeconds > 0) {
       try {
-        final averageSpeed = duration.inSeconds > 0
-            ? distanceKm / (duration.inSeconds / 3600)
-            : 0.0;
+        final averageSpeed = finalDistanceKm / (finalDuration.inSeconds / 3600);
 
         await DatabaseHelper.instance.saveJourney({
           'startLocation': '-',
           'destination': '-',
           'travelMode': widget.vehicle ?? widget.mode,
-          'outboundDistance': distanceKm,
+          'outboundDistance': finalDistanceKm,
           'returnDistance': 0.0,
-          'totalDistance': distanceKm,
-          'duration': duration.inSeconds,
+          'totalDistance': finalDistanceKm,
+          'duration': finalDuration.inSeconds,
           'averageSpeed': averageSpeed,
-          'maxSpeed': maxSpeedKmh,
+          'maxSpeed': finalMaxSpeed,
           'startTime': startTime.toIso8601String(),
           'endTime': endTime.toIso8601String(),
+          'steps': savedSteps,
+          'route': jsonEncode(data['route'] ?? []),
         });
 
-        _showMessage('Journey saved successfully!');
+        savedSuccessfully = true;
+        await JourneyDraft.clear();
       } catch (e) {
         _showMessage('Could not save journey: $e');
       }
@@ -253,21 +221,30 @@ class _TrackingScreenState extends State<TrackingScreen> {
 
     setState(() {
       isSaving = false;
+      isRunning = false;
+      isActive = false;
     });
+
+    _stopCompleter = null;
+
+    if (savedSuccessfully) {
+      _showMessage('Journey saved successfully!');
+    }
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Journey Completed'),
         content: Text(
-          'Distance: ${distanceKm.toStringAsFixed(2)} km\n'
-          'Duration: ${formatDuration(duration)}\n'
-          'Maximum Speed: ${maxSpeedKmh.toStringAsFixed(1)} km/h',
+          'Distance: ${Units.distance(finalDistanceKm, 2)}\n'
+          'Duration: ${formatDuration(finalDuration)}\n'
+          'Maximum Speed: ${Units.speed(finalMaxSpeed)}'
+          '${isWalkingOrRunning ? '\nSteps: $savedSteps' : ''}',
         ),
         actions: [
           TextButton(
             onPressed: () {
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
               Navigator.pop(context);
             },
             child: const Text('Done'),
@@ -279,124 +256,135 @@ class _TrackingScreenState extends State<TrackingScreen> {
 
   @override
   void dispose() {
-    timer?.cancel();
-    positionSubscription?.cancel();
-    stopwatch.stop();
+    TrackingService.trackingData.removeListener(_onTrackingUpdate);
+
+    // Background service ko yahan stop nahi karna.
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Distance Tracking')),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
-              const SizedBox(height: 20),
-
-              Text(
-                widget.vehicle ?? widget.mode,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
+    return PopScope(
+      canPop: !isActive,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && isActive) {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Distance Tracking')),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: [
+                Text(
+                  widget.vehicle ?? widget.mode,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
 
-              const SizedBox(height: 35),
-
-              const Text('Distance Travelled', style: TextStyle(fontSize: 17)),
-
-              const SizedBox(height: 10),
-
-              Text(
-                distanceKm.toStringAsFixed(2),
-                style: const TextStyle(
-                  fontSize: 55,
-                  fontWeight: FontWeight.bold,
+                Text(
+                  Units.distance(distanceKm),
+                  style: const TextStyle(
+                    fontSize: 42,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
 
-              const Text('Kilometers', style: TextStyle(fontSize: 17)),
-
-              const SizedBox(height: 35),
-
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _buildMetric(
-                    'Duration',
-                    formatDuration(elapsed),
-                    Icons.timer,
-                  ),
-                  _buildMetric(
-                    'Current Speed',
-                    '${currentSpeedKmh.toStringAsFixed(1)} km/h',
-                    Icons.speed,
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 25),
-
-              _buildMetric(
-                'Maximum Speed',
-                '${maxSpeedKmh.toStringAsFixed(1)} km/h',
-                Icons.trending_up,
-              ),
-
-              const Spacer(),
-
-              if (!hasStarted)
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: startTracking,
-                    icon: const Icon(Icons.play_arrow),
-                    label: const Text('Start Tracking'),
-                  ),
-                )
-              else ...[
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: isSaving
-                            ? null
-                            : isRunning
-                            ? pauseTracking
-                            : startTracking,
-                        icon: Icon(isRunning ? Icons.pause : Icons.play_arrow),
-                        label: Text(isRunning ? 'Pause' : 'Resume'),
-                      ),
+                if (isWalkingOrRunning)
+                  Text(
+                    '$journeySteps steps',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      color: AppColors.muted,
                     ),
+                  ),
 
-                    const SizedBox(width: 12),
+                const SizedBox(height: 14),
 
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: isSaving ? null : stopTracking,
-                        icon: const Icon(Icons.stop),
-                        label: const Text('Stop'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.red,
-                          foregroundColor: Colors.white,
-                        ),
-                      ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _buildMetric(
+                      'Duration',
+                      formatDuration(elapsed),
+                      Icons.timer,
+                    ),
+                    _buildMetric(
+                      'Speed',
+                      Units.speed(currentSpeedKmh),
+                      Icons.speed,
+                    ),
+                    _buildMetric(
+                      'Max speed',
+                      Units.speed(maxSpeedKmh),
+                      Icons.trending_up,
                     ),
                   ],
                 ),
+
+                const SizedBox(height: 14),
+
+                const Expanded(child: LiveMap()),
+
+                const SizedBox(height: 14),
+
+                if (!hasStarted)
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: startTracking,
+                      icon: const Icon(Icons.play_arrow),
+                      label: const Text('Start Tracking'),
+                    ),
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: isSaving
+                              ? null
+                              : isRunning
+                              ? pauseTracking
+                              : startTracking,
+                          icon: Icon(
+                            isRunning ? Icons.pause : Icons.play_arrow,
+                          ),
+                          label: Text(isRunning ? 'Pause' : 'Resume'),
+                        ),
+                      ),
+
+                      const SizedBox(width: 12),
+
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: isSaving || !isActive
+                              ? null
+                              : stopTracking,
+                          icon: const Icon(Icons.stop),
+                          label: const Text('Stop'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.red,
+                            foregroundColor: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+
+                if (isSaving)
+                  const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: CircularProgressIndicator(),
+                  ),
+
+                const SizedBox(height: 20),
               ],
-
-              if (isSaving)
-                const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: CircularProgressIndicator(),
-                ),
-
-              const SizedBox(height: 20),
-            ],
+            ),
           ),
         ),
       ),
@@ -406,10 +394,14 @@ class _TrackingScreenState extends State<TrackingScreen> {
   Widget _buildMetric(String title, String value, IconData icon) {
     return Column(
       children: [
-        Icon(icon, size: 30),
+        Icon(icon, size: 22),
+
         const SizedBox(height: 8),
+
         Text(title, style: const TextStyle(fontSize: 14)),
+
         const SizedBox(height: 5),
+
         Text(
           value,
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),

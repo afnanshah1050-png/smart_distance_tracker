@@ -1,6 +1,14 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import '../widgets/units.dart';
+import 'package:latlong2/latlong.dart';
+
+import 'route_map_screen.dart';
+import 'share_card_screen.dart';
 import '../main.dart';
 import '../database/database_helper.dart';
+import '../widgets/native_ad_widget.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -150,13 +158,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
     final endDate = formatDateTime(record['endTime']?.toString());
 
+    final points = [
+      for (final p in jsonDecode(record['route']?.toString() ?? '[]') as List)
+        LatLng((p[0] as num).toDouble(), (p[1] as num).toDouble()),
+    ];
+
+    final calories = Units.calories(mode, distance);
+
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (sheetContext) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(22, 10, 22, 28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -188,7 +203,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
               _detailRow(
                 'Distance',
-                '${distance.toStringAsFixed(2)} km',
+                '${Units.distance(distance, 2)}',
                 Icons.route_rounded,
               ),
 
@@ -200,21 +215,69 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
               _detailRow(
                 'Average Speed',
-                '${averageSpeed.toStringAsFixed(1)} km/h',
+                '${Units.speed(averageSpeed)}',
                 Icons.speed_rounded,
               ),
 
               _detailRow(
                 'Maximum Speed',
-                '${maxSpeed.toStringAsFixed(1)} km/h',
+                '${Units.speed(maxSpeed)}',
                 Icons.trending_up_rounded,
               ),
+
+              if (calories != null)
+                _detailRow(
+                  'Calories (estimate)',
+                  '$calories kcal',
+                  Icons.local_fire_department_rounded,
+                ),
 
               _detailRow('Start Time', startDate, Icons.play_circle_outline),
 
               _detailRow('End Time', endDate, Icons.stop_circle_outlined),
 
               const SizedBox(height: 18),
+
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.share_rounded),
+                  label: const Text('Share Journey'),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ShareCardScreen(
+                        mode: mode,
+                        distance: Units.distance(distance),
+                        duration: formatDuration(duration),
+                        date: startDate,
+                        points: points,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+              if (points.length <= 1)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 10),
+                  child: Text('Route map is not available for this journey.'),
+                ),
+
+              if (points.length > 1)
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.map_rounded),
+                    label: const Text('View Route'),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => RouteMapScreen(points: points),
+                      ),
+                    ),
+                  ),
+                ),
 
               SizedBox(
                 width: double.infinity,
@@ -314,12 +377,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ? const Center(child: CircularProgressIndicator())
           : records.isEmpty
           ? _buildEmptyState()
-          : ListView.separated(
+          : ListView.builder(
               padding: const EdgeInsets.all(20),
-              itemCount: records.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemCount: records.length + (records.length ~/ 3),
               itemBuilder: (context, index) {
-                final record = records[index];
+                // Har 3 journeys ke baad Native Ad
+                if ((index + 1) % 4 == 0) {
+                  return const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: NativeAdWidget(),
+                  );
+                }
+
+                // Ad ki wajah se index adjust karna
+                final recordIndex = index - ((index + 1) ~/ 4);
+
+                final record = records[recordIndex];
 
                 final id = (record['id'] as num).toInt();
 
@@ -426,7 +499,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 Text(
-                                  '${distance.toStringAsFixed(2)} km',
+                                  '${Units.distance(distance, 2)}',
                                   style: const TextStyle(
                                     color: AppColors.green,
                                     fontWeight: FontWeight.w800,

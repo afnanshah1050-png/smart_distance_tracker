@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../widgets/units.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
@@ -446,7 +447,7 @@ class _RouteScreenState extends State<RouteScreen> {
             steps.add('You have arrived at your destination.');
           } else {
             final distance = meters >= 1000
-                ? '${(meters / 1000).toStringAsFixed(1)} km'
+                ? '${Units.distance((meters / 1000), 1)}'
                 : '${meters.round()} m';
 
             steps.add(
@@ -637,7 +638,7 @@ class _RouteScreenState extends State<RouteScreen> {
                     child: Row(
                       children: [
                         _Metric(
-                          value: '${distanceKm!.toStringAsFixed(1)} km',
+                          value: '${Units.distance(distanceKm!, 1)}',
                           label: 'Distance',
                           icon: Icons.route_rounded,
                         ),

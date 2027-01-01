@@ -8,10 +8,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../main.dart';
 import 'mode_screen.dart';
+import '../services/notification_service.dart';
 import 'statistics_screen.dart';
 import 'route_screen.dart';
 import 'paywall_screen.dart';
 import '../widgets/crown_mark.dart';
+import '../widgets/daily_goal.dart';
+import '../widgets/native_ad_widget.dart';
+import '../widgets/today_distance_overlay.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -21,29 +25,67 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const int dailyGoal = 5000;
+  int get dailyGoal => DailyGoal.value.value;
 
   StreamSubscription<StepCount>? _stepSubscription;
 
   int _todaySteps = 0;
   bool _stepsAvailable = true;
   bool _loadingSteps = true;
+  String _userName = '';
+  Timer? _greetingTimer;
+
+  String get _greeting {
+    final hour = DateTime.now().hour;
+    if (hour >= 5 && hour < 12) return 'Good morning';
+    if (hour >= 12 && hour < 13) return 'Good noon';
+    if (hour >= 13 && hour < 17) return 'Good afternoon';
+    if (hour >= 17 && hour < 21) return 'Good evening';
+    return 'Good night';
+  }
 
   @override
   void initState() {
     super.initState();
+    DailyGoal.value.addListener(_onGoalChanged);
+    DailyGoal.load();
+    _loadSavedSteps();
     _startStepCounter();
+    // Keeps the greeting correct while the app stays open.
+    _greetingTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  void _onGoalChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    DailyGoal.value.removeListener(_onGoalChanged);
     _stepSubscription?.cancel();
+    _greetingTimer?.cancel();
     super.dispose();
   }
 
   String get _todayKey {
     final now = DateTime.now();
     return '${now.year}-${now.month}-${now.day}';
+  }
+
+  // Show the saved total at once; the sensor only reports when you walk.
+  Future<void> _loadSavedSteps() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+
+    final sameDay = prefs.getString('steps_saved_date') == _todayKey;
+
+    setState(() {
+      _todaySteps = sameDay ? prefs.getInt('steps_total') ?? 0 : 0;
+      _loadingSteps = false;
+      _userName = prefs.getString('user_name') ?? '';
+    });
   }
 
   Future<void> _startStepCounter() async {
@@ -87,26 +129,38 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final prefs = await SharedPreferences.getInstance();
 
-      final savedDate = prefs.getString('steps_saved_date');
-      int baseline = prefs.getInt('steps_baseline') ?? event.steps;
+      final sameDay = prefs.getString('steps_saved_date') == _todayKey;
+      var total = sameDay ? prefs.getInt('steps_total') ?? 0 : 0;
 
-      if (savedDate != _todayKey) {
-        baseline = event.steps;
+      if (sameDay) {
+        final last = prefs.getInt('steps_last');
 
-        await prefs.setString('steps_saved_date', _todayKey);
-        await prefs.setInt('steps_baseline', baseline);
+        if (last == null) {
+          // First run after the update: carry over the old count.
+          final baseline = prefs.getInt('steps_baseline') ?? event.steps;
+          total = event.steps >= baseline ? event.steps - baseline : 0;
+        } else if (event.steps >= last) {
+          total += event.steps - last;
+        } else {
+          // The phone restarted, so the sensor began again from zero.
+          total += event.steps;
+        }
       }
 
-      if (event.steps < baseline) {
-        baseline = event.steps;
-        await prefs.setInt('steps_baseline', baseline);
-      }
+      // No await before these writes, so two events cannot count twice.
+      final writes = [
+        prefs.setString('steps_saved_date', _todayKey),
+        prefs.setInt('steps_total', total),
+        prefs.setInt('steps_last', event.steps),
+      ];
+      await Future.wait(writes);
 
-      final steps = event.steps - baseline;
+      // A notification problem must not stop step counting.
+      NotificationService.checkGoal(total, dailyGoal).catchError((_) {});
 
       if (mounted) {
         setState(() {
-          _todaySteps = steps < 0 ? 0 : steps;
+          _todaySteps = total;
           _stepsAvailable = true;
           _loadingSteps = false;
         });
@@ -126,6 +180,41 @@ class _HomeScreenState extends State<HomeScreen> {
       context,
       MaterialPageRoute(builder: (_) => ModeScreen(mode: mode)),
     );
+  }
+
+  Future<void> _chooseActivity() async {
+    const options = [
+      ('Walking', 'Walk', Icons.directions_walk_rounded),
+      ('Running', 'Run', Icons.directions_run_rounded),
+      ('Vehicle', 'Vehicle', Icons.directions_car_rounded),
+    ];
+
+    final mode = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Choose activity',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            for (final (value, label, icon) in options)
+              ListTile(
+                leading: Icon(icon, color: AppColors.primary),
+                title: Text(label),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.pop(sheet, value),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+
+    if (mode != null && mounted) openMode(context, mode);
   }
 
   @override
@@ -172,7 +261,9 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Good day 👋',
+                _userName.isEmpty
+                    ? '$_greeting 👋'
+                    : '$_greeting, $_userName 👋',
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
@@ -189,20 +280,24 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 20),
 
               // Daily Qadam Counter
-              _StepsCard(
-                steps: _todaySteps,
-                goal: dailyGoal,
-                progress: progress,
-                percentage: percentage,
-                loading: _loadingSteps,
-                available: _stepsAvailable,
+              // Tap the card to change the goal.
+              GestureDetector(
+                onTap: () => DailyGoal.edit(context),
+                child: _StepsCard(
+                  steps: _todaySteps,
+                  goal: dailyGoal,
+                  progress: progress,
+                  percentage: percentage,
+                  loading: _loadingSteps,
+                  available: _stepsAvailable,
+                ),
               ),
 
               const SizedBox(height: 22),
 
               _MainImageCard(
                 imagePath: 'assets/feature_image/main_card.png',
-                onTap: () => openMode(context, 'Walking'),
+                onTap: _chooseActivity,
               ),
 
               const SizedBox(height: 22),
@@ -260,7 +355,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
               const SizedBox(height: 14),
 
-              const _NativeAdPlaceholder(),
+              const NativeAdWidget(),
 
               const SizedBox(height: 14),
 
@@ -460,69 +555,6 @@ class _StepsCard extends StatelessWidget {
   }
 }
 
-// Native Ad placeholder
-class _NativeAdPlaceholder extends StatelessWidget {
-  const _NativeAdPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = Theme.of(context).brightness == Brightness.dark
-        ? AppColors.muted
-        : Colors.black54;
-
-    return Container(
-      width: double.infinity,
-      height: 105,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.muted.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 65,
-            height: 65,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(
-              Icons.ads_click_rounded,
-              color: AppColors.primary,
-              size: 30,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Advertisement',
-                  style: TextStyle(fontSize: 10, color: muted),
-                ),
-                const SizedBox(height: 5),
-                const Text(
-                  'Native Ad',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  'Sponsored content will appear here',
-                  style: TextStyle(fontSize: 11, color: muted),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _MainImageCard extends StatelessWidget {
   final String imagePath;
   final VoidCallback onTap;
@@ -539,12 +571,17 @@ class _MainImageCard extends StatelessWidget {
         onTap: onTap,
         child: AspectRatio(
           aspectRatio: 1.55,
-          child: Image.asset(
-            imagePath,
-            width: double.infinity,
-            fit: BoxFit.fill,
-            errorBuilder: (context, error, stackTrace) =>
-                _imageError(imagePath),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset(
+                imagePath,
+                fit: BoxFit.fill,
+                errorBuilder: (context, error, stackTrace) =>
+                    _imageError(imagePath),
+              ),
+              const TodayDistanceOverlay(),
+            ],
           ),
         ),
       ),

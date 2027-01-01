@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'screens/splash_screen.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 class AppColors {
   static const background = Color(0xFF0B1220);
@@ -88,7 +90,13 @@ ThemeData buildTheme(Brightness brightness) {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Background service communication initialize
+  FlutterForegroundTask.initCommunicationPort();
+
   await ThemeController.load();
+  await MobileAds.instance.initialize();
+
   runApp(const SmartDistanceApp());
 }
 

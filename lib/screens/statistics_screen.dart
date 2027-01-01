@@ -1,4 +1,8 @@
+import 'records_screen.dart';
 import 'package:flutter/material.dart';
+import '../widgets/units.dart';
+
+import '../widgets/weekly_chart.dart';
 import '../main.dart';
 import '../database/database_helper.dart';
 
@@ -108,6 +112,14 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         title: const Text('Your statistics'),
         actions: [
           IconButton(
+            tooltip: 'Records and badges',
+            icon: const Icon(Icons.emoji_events_rounded),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const RecordsScreen()),
+            ),
+          ),
+          IconButton(
             onPressed: loadStatistics,
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh',
@@ -121,6 +133,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                 children: [
+                  const WeeklyChart(),
+                  const SizedBox(height: 16),
                   Container(
                     padding: const EdgeInsets.all(22),
                     decoration: BoxDecoration(
@@ -144,7 +158,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                         ),
                         const SizedBox(height: 7),
                         Text(
-                          '${distance.toStringAsFixed(2)} km',
+                          '${Units.distance(distance, 2)}',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 34,
@@ -171,7 +185,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
 
                   _StatCard(
                     title: 'Total distance',
-                    value: '${distance.toStringAsFixed(2)} km',
+                    value: '${Units.distance(distance, 2)}',
                     icon: Icons.straighten_rounded,
                     color: AppColors.green,
                   ),
@@ -283,7 +297,7 @@ class _PeriodCard extends StatelessWidget {
               _PeriodValue(label: 'Journeys', value: journeys.toString()),
               _PeriodValue(
                 label: 'Distance',
-                value: '${distance.toStringAsFixed(2)} km',
+                value: '${Units.distance(distance, 2)}',
               ),
               _PeriodValue(label: 'Duration', value: duration),
             ],

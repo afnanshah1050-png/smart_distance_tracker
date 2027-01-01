@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../main.dart';
+import '../services/tracking_service.dart';
 import 'tracking_screen.dart';
 
 class ModeScreen extends StatelessWidget {
@@ -127,10 +128,31 @@ class ModeScreen extends StatelessWidget {
   }
 
   void _openTracking(BuildContext context, String? vehicle) {
+    var sessionMode = mode;
+    var sessionVehicle = vehicle;
+
+    // Only one session can run at a time: open the active one instead.
+    final data = TrackingService.trackingData.value;
+    if (data['isActive'] == true) {
+      sessionMode = data['mode'] as String;
+      sessionVehicle = data['vehicle'] as String?;
+
+      if (sessionMode != mode || sessionVehicle != vehicle) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'A ${sessionVehicle ?? sessionMode} session is already active. Stop it first.',
+            ),
+          ),
+        );
+      }
+    }
+
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => TrackingScreen(mode: mode, vehicle: vehicle),
+        builder: (_) =>
+            TrackingScreen(mode: sessionMode, vehicle: sessionVehicle),
       ),
     );
   }
