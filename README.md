@@ -1,78 +1,104 @@
+
 # Smart Distance Tracker 📍
 
-**Smart Distance Tracker** is an Android mobile application developed using Flutter and Dart.
-
-The application helps users track distance, monitor movement, and manage activity records through a user-friendly interface.
-
-## Project Overview
-
-This is a personal Flutter development project built to gain practical experience in Android application development.
-
-## Technologies Used
-
-- Flutter
-- Dart
-- Firebase
-- Google Maps
-- Geolocation
-- SQLite
-- Git & GitHub
-
-## Key Features
-
-- Distance tracking
-- GPS and location services
-- Activity monitoring
-- Step tracking
-- Journey history
-- Maps integration
-- Notifications
-- User settings
-
-## Development Information
-
-- **Platform:** Android
-- **Framework:** Flutter
-- **Language:** Dart
-- **Status:** Developed and tested on a real Android device.
-- **Play Store:** Not published yet.
-
-## Screenshots
+A Flutter-based Android application designed to track distance and manage journey activities through a simple and user-friendly interface.
 
 ## 📱 App Screenshots
 
-### Home Screen
-![Home Screen](assets/screenshots/screen_01.png)
+<p align="center">
+  <img src="assets/screenshots/screen_01.png" width="220" />
+  <img src="assets/screenshots/screen_02.png" width="220" />
+</p>
 
-### Screen 2
-![Screen 2](assets/screenshots/screen_02.png)
+<p align="center">
+  <img src="assets/screenshots/screen_03.png" width="220" />
+  <img src="assets/screenshots/screen_04.png" width="220" />
+</p>
 
-### Screen 3
-![Screen 3](assets/screenshots/screen_03.png)
+<p align="center">
+  <img src="assets/screenshots/screen_05.png" width="220" />
+  <img src="assets/screenshots/screen_06.png" width="220" />
+</p>
 
-### Screen 4
-![Screen 4](assets/screenshots/screen_04.png)
+<p align="center">
+  <img src="assets/screenshots/screen_07.png" width="220" />
+</p>
 
-### Screen 5
-![Screen 5](assets/screenshots/screen_05.png)
+## ✨ Features
 
-### Screen 6
-![Screen 6](assets/screenshots/screen_06.png)
+- Distance tracking
+- Activity dashboard
+- Journey history
+- Journey details
+- Settings screen
+- User-friendly interface
+- Dark-themed UI
 
-### Screen 7
-![Screen 7](assets/screenshots/screen_07.png)
-## Developer
+## 🛠️ Technologies Used
 
-**Developed by:** [Afnan Shah]
+- Flutter
+- Dart
+- Android
+- Visual Studio Code
+- Git & GitHub
 
-**GitHub:** https://github.com/afnanshah1050-png
+## 🚀 Getting Started
 
-## Getting Started
+### Prerequisites
 
-To run this project locally:
+- Flutter SDK
+- Dart SDK
+- Android Studio or VS Code
 
-1. Clone the repository.
-2. Open the project in VS Code or Android Studio.
-3. Run `flutter pub get`.
-4. Connect an Android device or emulator.
-5. Run `flutter run`.
+### Installation
+
+1. Clone this repository:
+
+   ```bash
+   git clone https://github.com/afnanshah1050-png/smart_distance_tracker.git
+   ```
+
+2. Open the project folder:
+
+   ```bash
+   cd smart_distance_tracker
+   ```
+
+3. Install dependencies:
+
+   ```bash
+   flutter pub get
+   ```
+
+4. Run the application:
+
+   ```bash
+   flutter run
+   ```
+
+## 📂 Project Structure
+
+```text
+smart_distance_tracker/
+├── android/
+├── assets/
+├── ios/
+├── lib/
+├── test/
+├── pubspec.yaml
+└── README.md
+```
+
+## 👨‍💻 Developer
+
+**Afnan Shah**
+
+- GitHub: [@afnanshah1050-png](https://github.com/afnanshah1050-png)
+
+## 📌 Project Status
+
+Developed and tested on a real Android device. Google Play Store publication is not yet completed.
+
+---
+
+⭐ If you find this project interesting, feel free to explore the repository!
