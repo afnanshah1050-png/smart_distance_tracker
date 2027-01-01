@@ -6,7 +6,7 @@ A Flutter-based Android application designed to track distance and manage journe
 ## 📱 App Screenshots
 
 <p align="center">
-  <img src="assets/screenshots/hisotry_screen.png" width="220" />
+  <img src="assets/screenshots/history_screen.png" width="220" />
   <img src="assets/screenshots/home1_screen.png" width="220" />
 </p>
 
@@ -21,7 +21,7 @@ A Flutter-based Android application designed to track distance and manage journe
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/tracking-screen.png" width="220" />
+  <img src="assets/screenshots/tracking_screen.png" width="220" />
 </p>
 
 ## ✨ Features
