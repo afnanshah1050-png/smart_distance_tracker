@@ -7,21 +7,21 @@ A Flutter-based Android application designed to track distance and manage journe
 
 <p align="center">
   <img src="assets/screenshots/hisotry_screen.png" width="220" />
-  <img src="assets/screenshots/screen_02.png" width="220" />
+  <img src="assets/screenshots/home1_screen.png" width="220" />
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/screen_03.png" width="220" />
-  <img src="assets/screenshots/screen_04.png" width="220" />
+  <img src="assets/screenshots/home2_screen.png" width="220" />
+  <img src="assets/screenshots/setting_screen.png" width="220" />
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/screen_05.png" width="220" />
-  <img src="assets/screenshots/screen_06.png" width="220" />
+  <img src="assets/screenshots/splash_screen.png" width="220" />
+  <img src="assets/screenshots/tracking_details.png" width="220" />
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/screen_07.png" width="220" />
+  <img src="assets/screenshots/tracking-screen.png" width="220" />
 </p>
 
 ## ✨ Features
