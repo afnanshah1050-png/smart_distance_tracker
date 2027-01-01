@@ -39,8 +39,28 @@ This is a personal Flutter development project built to gain practical experienc
 
 ## Screenshots
 
-Screenshots will be added here.
+## 📱 App Screenshots
 
+### Home Screen
+![Home Screen](assets/screenshots/screen_01.png)
+
+### Screen 2
+![Screen 2](assets/screenshots/screen_02.png)
+
+### Screen 3
+![Screen 3](assets/screenshots/screen_03.png)
+
+### Screen 4
+![Screen 4](assets/screenshots/screen_04.png)
+
+### Screen 5
+![Screen 5](assets/screenshots/screen_05.png)
+
+### Screen 6
+![Screen 6](assets/screenshots/screen_06.png)
+
+### Screen 7
+![Screen 7](assets/screenshots/screen_07.png)
 ## Developer
 
 **Developed by:** [Afnan Shah]
