@@ -1,17 +1,58 @@
-# smart_distance_tracker
+# Smart Distance Tracker 📍
 
-A new Flutter project.
+**Smart Distance Tracker** is an Android mobile application developed using Flutter and Dart.
+
+The application helps users track distance, monitor movement, and manage activity records through a user-friendly interface.
+
+## Project Overview
+
+This is a personal Flutter development project built to gain practical experience in Android application development.
+
+## Technologies Used
+
+- Flutter
+- Dart
+- Firebase
+- Google Maps
+- Geolocation
+- SQLite
+- Git & GitHub
+
+## Key Features
+
+- Distance tracking
+- GPS and location services
+- Activity monitoring
+- Step tracking
+- Journey history
+- Maps integration
+- Notifications
+- User settings
+
+## Development Information
+
+- **Platform:** Android
+- **Framework:** Flutter
+- **Language:** Dart
+- **Status:** Developed and tested on a real Android device.
+- **Play Store:** Not published yet.
+
+## Screenshots
+
+Screenshots will be added here.
+
+## Developer
+
+**Developed by:** [Afnan Shah]
+
+**GitHub:** https://github.com/afnanshah1050-png
 
 ## Getting Started
 
-This project is a starting point for a Flutter application.
+To run this project locally:
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+1. Clone the repository.
+2. Open the project in VS Code or Android Studio.
+3. Run `flutter pub get`.
+4. Connect an Android device or emulator.
+5. Run `flutter run`.
