@@ -12,11 +12,10 @@ class SettingsScreen extends StatelessWidget {
 
   // Replace these with your actual website links.
   static const String privacyPolicyUrl =
-      'https://your-website.com/privacy-policy';
+      'https://afnanshah1050-png.github.io/afnanshah1050-png/privacy_policy.html';
 
   static const String termsUrl =
-      'https://your-website.com/terms-and-conditions';
-
+      'https://afnanshah1050-png.github.io/afnanshah1050-png/terms.html';
   Future<void> _openLink(BuildContext context, String url) async {
     final uri = Uri.parse(url);
 

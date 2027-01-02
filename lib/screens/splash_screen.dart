@@ -1,9 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'permission_screen.dart';
 import '../main.dart';
 import 'main_navigation_screen.dart';
-import 'onboarding_screen.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -16,13 +15,12 @@ class _SplashScreenState extends State<SplashScreen> {
   void initState() {
     super.initState();
     Timer(const Duration(milliseconds: 2300), () async {
-      final prefs = await SharedPreferences.getInstance();
-      final done = prefs.getBool('onboarding_done') ?? false;
+      final shown = await PermissionScreen.wasShown();
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
           builder: (_) =>
-              done ? const MainNavigationScreen() : const OnboardingScreen(),
+              shown ? const MainNavigationScreen() : const PermissionScreen(),
         ),
       );
     });
